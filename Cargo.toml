@@ -1,0 +1,18 @@
+[workspace]
+resolver = "2"
+members = ["crates/synvora-e2ee"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# The E2EE core ships to browsers as WASM: optimise it for size.
+[profile.release.package.synvora-e2ee]
+opt-level = "z"
+codegen-units = 1
+strip = false
+# Overrides the workspace `strip = "symbols"`: rustc's strip leaves a mis-aligned
+# LINKEDIT string pool in Apple dylibs that Xcode's linker rejects.
+# scripts/build-e2ee-mobile.sh strips the Android libraries with llvm-strip;
+# wasm-bindgen drops debug info for the web build.

@@ -1,0 +1,36 @@
+{
+  "description": "Which format a new encrypted write uses (web/src/lib/e2ee/v3WritePolicy.ts, mobile/lib/core/crypto/e2ee_v3/v3_write_policy.dart). Shared by the web and mobile tests.",
+  "downgrades": [
+    {
+      "name": "first sight of a bundle is remembered",
+      "devices": [{ "slot": "u1:d1", "usable": true }, { "slot": "u1:d2", "usable": false }],
+      "known": [],
+      "capable": ["u1:d1"],
+      "downgraded": []
+    },
+    {
+      "name": "a remembered device that lists no bundle is a downgrade",
+      "devices": [{ "slot": "u1:d1", "usable": false }, { "slot": "u2:d1", "usable": true }],
+      "known": ["u1:d1", "u2:d1"],
+      "capable": [],
+      "downgraded": ["u1:d1"]
+    },
+    {
+      "name": "a device never seen with v3 is no downgrade",
+      "devices": [{ "slot": "u1:d3", "usable": false }],
+      "known": ["u1:d1"],
+      "capable": [],
+      "downgraded": []
+    }
+  ],
+  "decisions": [
+    { "name": "every device has v3", "plan": { "writeV3": true, "downgraded": 0 }, "knownV3": true, "v2Allowed": true, "decision": "v3" },
+    { "name": "a v2-only device while v2 is still written", "plan": { "writeV3": false, "downgraded": 0 }, "knownV3": false, "v2Allowed": true, "decision": "v2" },
+    { "name": "a v2-only device once this build writes no v2", "plan": { "writeV3": false, "downgraded": 0 }, "knownV3": false, "v2Allowed": false, "decision": "blocked:v2_only" },
+    { "name": "a hidden bundle blocks, never falls back to v2", "plan": { "writeV3": false, "downgraded": 1 }, "knownV3": true, "v2Allowed": true, "decision": "blocked:downgraded" },
+    { "name": "a hidden bundle blocks even if the rest could be v3", "plan": { "writeV3": true, "downgraded": 1 }, "knownV3": true, "v2Allowed": true, "decision": "blocked:downgraded" },
+    { "name": "no plan, nobody had v3: v2 while it is written", "plan": null, "knownV3": false, "v2Allowed": true, "decision": "v2" },
+    { "name": "no plan, someone had v3: blocked", "plan": null, "knownV3": true, "v2Allowed": true, "decision": "blocked:unchecked" },
+    { "name": "no plan, no v2 writes: blocked", "plan": null, "knownV3": false, "v2Allowed": false, "decision": "blocked:unchecked" }
+  ]
+}

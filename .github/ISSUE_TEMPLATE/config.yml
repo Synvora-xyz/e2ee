@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/synvora-xyz/e2ee/security/advisories/new
+    about: Please report vulnerabilities privately, never in a public issue. See SECURITY.md.
+  - name: Synvora app support
+    url: https://synvora.xyz
+    about: Questions about the Synvora app itself (accounts, servers, billing).

@@ -1,0 +1,43 @@
+{
+  "description": "Contact security code vectors (web/src/lib/contactSafetyCode.ts, mobile/lib/core/crypto/contact_safety_code.dart). Each device is committed as deviceId|identityKey|publicKey. Both users must get the same digits and QR payload whatever the argument order.",
+  "vectors": [
+    {
+      "self_user_id": "104301663820451840",
+      "self_devices": [
+        {
+          "device_id": "104301663900000001",
+          "identity_key": "bHhGcVd1b3Zhb3lI",
+          "public_key": "UlNBLUEtcHVibGlj"
+        },
+        {
+          "device_id": "104301663900000002",
+          "identity_key": "QUFBQUJCQkJDQ0ND",
+          "public_key": "UlNBLUItcHVibGlj"
+        }
+      ],
+      "contact_user_id": "99887766554433",
+      "contact_devices": [
+        {
+          "device_id": "99887766554499",
+          "identity_key": "WllZWVhYWFhXV1dX",
+          "public_key": "UlNBLUMtcHVibGlj"
+        }
+      ],
+      "digits": [
+        "57621",
+        "15136",
+        "67425",
+        "99217",
+        "42808",
+        "33203",
+        "56064",
+        "05010",
+        "85849",
+        "45676",
+        "95786",
+        "07066"
+      ],
+      "qr_payload": "synvora-verify:1:99887766554433:104301663820451840:6yy2RlUx9M8q4LPVh2nBST0L2PG6e0CEWKnYqRczNdw"
+    }
+  ]
+}

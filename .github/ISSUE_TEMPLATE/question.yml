@@ -1,0 +1,11 @@
+name: Protocol question
+description: Ask about a design decision, a claim in docs/protocol.md, or how something works.
+labels: [question]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: Link the file, ADR or section it is about.
+    validations:
+      required: true

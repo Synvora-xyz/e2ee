@@ -1,0 +1,563 @@
+{
+  "description": "Room keys of encrypted server calls: which ones a device decrypts and installs. Checked by web/test/voice-key-rules.test.mjs and mobile/test/voice_key_rules_test.dart against web/src/lib/e2ee/voiceKeyRules.ts and mobile/lib/core/crypto/voice_key_rules.dart.",
+  "encode": [
+    {
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "key": "q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE",
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":3,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}"
+    },
+    {
+      "room": {
+        "server_id": "1",
+        "channel_id": "2",
+        "version": 1
+      },
+      "key": "Zz9yXx8wWv7uUt6sSr5qQp4oOn3mMl2kKj1iIh0gGfE",
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"1\",\"channel_id\":\"2\",\"e2ee_version\":1,\"key\":\"Zz9yXx8wWv7uUt6sSr5qQp4oOn3mMl2kKj1iIh0gGfE\"}"
+    }
+  ],
+  "decode": [
+    {
+      "name": "exact room and version",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":3,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": "q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE"
+    },
+    {
+      "name": "replayed from another channel",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"201\",\"e2ee_version\":3,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": null
+    },
+    {
+      "name": "replayed from another server",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"101\",\"channel_id\":\"200\",\"e2ee_version\":3,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": null
+    },
+    {
+      "name": "older version",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":2,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": null
+    },
+    {
+      "name": "version as a string",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":\"3\",\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": null
+    },
+    {
+      "name": "untagged raw key (old format)",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE",
+      "key": null
+    },
+    {
+      "name": "another signed payload type",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"voice_room_key\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":3,\"key\":\"q2xVwqf3wC6Hk1q0r8l5n0dYzR3t7uV9aB1cD2eF3gE\"}",
+      "key": null
+    },
+    {
+      "name": "malformed key",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{\"type\":\"synvora-voice-room-key-v2\",\"server_id\":\"100\",\"channel_id\":\"200\",\"e2ee_version\":3,\"key\":\"short\"}",
+      "key": null
+    },
+    {
+      "name": "not JSON",
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "plaintext": "{",
+      "key": null
+    }
+  ],
+  "signal": [
+    {
+      "name": "active call, newer version",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": 2
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "ok": true
+    },
+    {
+      "name": "first key of a call being joined",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": null
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 1
+      },
+      "ok": true
+    },
+    {
+      "name": "no active call",
+      "call": null,
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 3
+      },
+      "ok": false
+    },
+    {
+      "name": "another channel",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": 2
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "201",
+        "version": 3
+      },
+      "ok": false
+    },
+    {
+      "name": "another server",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": 2
+      },
+      "room": {
+        "server_id": "101",
+        "channel_id": "200",
+        "version": 3
+      },
+      "ok": false
+    },
+    {
+      "name": "installed version again",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": 2
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 2
+      },
+      "ok": false
+    },
+    {
+      "name": "older version",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": 2
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 1
+      },
+      "ok": false
+    },
+    {
+      "name": "version 0",
+      "call": {
+        "server_id": "100",
+        "channel_id": "200",
+        "installed_version": null
+      },
+      "room": {
+        "server_id": "100",
+        "channel_id": "200",
+        "version": 0
+      },
+      "ok": false
+    }
+  ],
+  "accept": [
+    {
+      "name": "awaited key from the leader",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 2,
+      "ok": true
+    },
+    {
+      "name": "from another participant",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "from": {
+          "user_id": "8",
+          "device_id": "80"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 2,
+      "ok": false
+    },
+    {
+      "name": "from the leader's other device",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "71"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 2,
+      "ok": false
+    },
+    {
+      "name": "held back from an older version",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 2
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 2,
+      "ok": false
+    },
+    {
+      "name": "for another channel",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "201",
+          "version": 3
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 2,
+      "ok": false
+    },
+    {
+      "name": "not newer than the installed key",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": 3,
+      "ok": false
+    },
+    {
+      "name": "first key while joining",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 1
+        },
+        "from": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 1
+        },
+        "leader": {
+          "user_id": "7",
+          "device_id": "70"
+        }
+      },
+      "installed_version": null,
+      "ok": true
+    },
+    {
+      "name": "no leader named",
+      "received": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "from": {
+          "user_id": "",
+          "device_id": ""
+        }
+      },
+      "expected": {
+        "room": {
+          "server_id": "100",
+          "channel_id": "200",
+          "version": 3
+        },
+        "leader": {
+          "user_id": "",
+          "device_id": ""
+        }
+      },
+      "installed_version": 2,
+      "ok": false
+    }
+  ],
+  "setup": [
+    {
+      "name": "dm over peer-to-peer",
+      "scope": "dm",
+      "provider": "p2p",
+      "e2ee_enabled": null,
+      "leader": null,
+      "refusal": null
+    },
+    {
+      "name": "dm over an SFU is refused",
+      "scope": "dm",
+      "provider": "livekit",
+      "e2ee_enabled": true,
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": "dm_not_p2p"
+    },
+    {
+      "name": "server call over LiveKit with encryption and a leader",
+      "scope": "server",
+      "provider": "livekit",
+      "e2ee_enabled": true,
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": null
+    },
+    {
+      "name": "server call with encryption off",
+      "scope": "server",
+      "provider": "livekit",
+      "e2ee_enabled": false,
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": "no_media_encryption"
+    },
+    {
+      "name": "server call with the flag missing",
+      "scope": "server",
+      "provider": "livekit",
+      "e2ee_enabled": null,
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": "no_media_encryption"
+    },
+    {
+      "name": "server call with a truthy non-boolean flag",
+      "scope": "server",
+      "provider": "livekit",
+      "e2ee_enabled": "true",
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": "no_media_encryption"
+    },
+    {
+      "name": "server call without a leader",
+      "scope": "server",
+      "provider": "livekit",
+      "e2ee_enabled": true,
+      "leader": null,
+      "refusal": "no_leader"
+    },
+    {
+      "name": "server call over peer-to-peer (signed offers)",
+      "scope": "server",
+      "provider": "p2p",
+      "e2ee_enabled": null,
+      "leader": null,
+      "refusal": null
+    },
+    {
+      "name": "unknown provider",
+      "scope": "server",
+      "provider": "sfu",
+      "e2ee_enabled": true,
+      "leader": {
+        "user_id": "1",
+        "device_id": "2"
+      },
+      "refusal": "unsupported_provider"
+    }
+  ],
+  "sdp": [
+    {
+      "name": "fingerprints normalised, deduplicated and sorted",
+      "sdp": "v=0\r\no=- 46117 2 IN IP4 127.0.0.1\r\ns=-\r\na=fingerprint:SHA-256 ab:cd:ef:01:23\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=fingerprint:sha-256 AB:CD:EF:01:23\r\na=fingerprint:sha-1 0a:0b\r\n",
+      "fingerprints": [
+        "sha-1 0A:0B",
+        "sha-256 AB:CD:EF:01:23"
+      ],
+      "statement_input": {
+        "scope": "dm",
+        "server_id": "0",
+        "channel_id": "300",
+        "kind": "offer",
+        "from": {
+          "user_id": "10",
+          "device_id": "11",
+          "identity_key": "SURFTlRJVFk="
+        },
+        "to_user_id": "20"
+      },
+      "statement": "{\"type\":\"synvora-call-sdp/1\",\"scope\":\"dm\",\"server_id\":\"0\",\"channel_id\":\"300\",\"kind\":\"offer\",\"from_user_id\":\"10\",\"from_device_id\":\"11\",\"from_identity_key\":\"SURFTlRJVFk=\",\"to_user_id\":\"20\",\"fingerprints\":[\"sha-1 0A:0B\",\"sha-256 AB:CD:EF:01:23\"]}"
+    },
+    {
+      "name": "an SDP without fingerprint is refused",
+      "sdp": "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n",
+      "fingerprints": null
+    }
+  ]
+}

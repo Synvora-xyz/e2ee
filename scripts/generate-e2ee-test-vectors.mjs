@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// Generates test-vectors/e2ee-test-vectors.json — the single source of truth for the
+// cross-client E2EE conformance tests (K-18). Run with Node 20+ (uses the
+// built-in WebCrypto, the same API the web client uses):
+//
+//   node scripts/generate-e2ee-test-vectors.mjs
+//
+// The vectors encode the message-envelope wire format
+// (RSA-OAEP-256-wrapped AES-GCM-256 content key + Ed25519 sender signature)
+// exactly as web/src/lib/messageE2ee.ts and mobile message_e2ee.dart produce
+// it. Both clients' conformance tests must: decrypt to the expected plaintext,
+// reproduce the canonical signing bytes verbatim, verify the signature, and
+// reject every tamper case. Regenerating changes keys/IVs, so review the diff.
+
+import { webcrypto as crypto } from 'node:crypto'
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const ALG = 'RSA-OAEP-256/AES-GCM-256'
+const ENVELOPE_VERSION = 2
+
+const b64 = (buf) => Buffer.from(buf).toString('base64')
+const enc = new TextEncoder()
+
+// Canonical byte string signed for a message envelope. Field order MUST match
+// serializeMessageEnvelopeForSignature in web/src/lib/messageE2ee.ts and
+// _serializeMessageEnvelopeForSignature in mobile message_e2ee.dart.
+function canonicalSigningString(envelope) {
+  return JSON.stringify({
+    v: envelope.v,
+    alg: envelope.alg,
+    iv: envelope.iv,
+    ciphertext: envelope.ciphertext,
+    keys: envelope.keys,
+    sender_user_id: envelope.sender_user_id,
+    sender_device_id: envelope.sender_device_id,
+    sender_identity_key: envelope.sender_identity_key,
+    sig_alg: envelope.sig_alg,
+  })
+}
+
+async function buildVector() {
+  const recipientUserId = '100000000000000001'
+  const recipientDeviceId = '200000000000000001'
+  const senderUserId = '100000000000000002'
+  const senderDeviceId = '200000000000000002'
+  const plaintext = 'Interop check — envelopes must cross Rust/TS/Dart. 🔐'
+
+  // Recipient RSA-OAEP-256 device key.
+  const rsa = await crypto.subtle.generateKey(
+    { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['encrypt', 'decrypt'],
+  )
+  const recipientPublicSpki = b64(await crypto.subtle.exportKey('spki', rsa.publicKey))
+  const recipientPrivatePkcs8 = b64(await crypto.subtle.exportKey('pkcs8', rsa.privateKey))
+
+  // A second recipient key that the message is NOT addressed to (wrong-key case).
+  const otherRsa = await crypto.subtle.generateKey(
+    { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['encrypt', 'decrypt'],
+  )
+  const otherPrivatePkcs8 = b64(await crypto.subtle.exportKey('pkcs8', otherRsa.privateKey))
+
+  // Sender Ed25519 identity key.
+  const ed = await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])
+  const senderIdentityPublicRaw = b64(await crypto.subtle.exportKey('raw', ed.publicKey))
+  const senderIdentityPrivatePkcs8 = b64(await crypto.subtle.exportKey('pkcs8', ed.privateKey))
+
+  // Content key + AES-GCM ciphertext.
+  const aesKey = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
+  const rawAesKey = new Uint8Array(await crypto.subtle.exportKey('raw', aesKey))
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, enc.encode(plaintext))
+  const wrappedKey = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, rsa.publicKey, rawAesKey)
+
+  const envelope = {
+    v: ENVELOPE_VERSION,
+    alg: ALG,
+    iv: b64(iv),
+    ciphertext: b64(ciphertext),
+    keys: [
+      { user_id: recipientUserId, device_id: recipientDeviceId, wrapped_key: b64(wrappedKey) },
+    ],
+    sender_user_id: senderUserId,
+    sender_device_id: senderDeviceId,
+    sender_identity_key: senderIdentityPublicRaw,
+    sig_alg: 'Ed25519',
+  }
+  const signingString = canonicalSigningString(envelope)
+  const signature = await crypto.subtle.sign({ name: 'Ed25519' }, ed.privateKey, enc.encode(signingString))
+  envelope.signature = b64(signature)
+
+  const envelopeBase64 = b64(enc.encode(JSON.stringify(envelope)))
+
+  // Tamper cases the decrypt/verify path MUST reject.
+  const tamperedCiphertext = { ...envelope }
+  {
+    const bytes = Buffer.from(envelope.ciphertext, 'base64')
+    bytes[0] ^= 0x01
+    tamperedCiphertext.ciphertext = bytes.toString('base64')
+  }
+  const tamperedSignature = { ...envelope }
+  {
+    const bytes = Buffer.from(envelope.signature, 'base64')
+    bytes[0] ^= 0x01
+    tamperedSignature.signature = bytes.toString('base64')
+  }
+  const strippedSignature = { ...envelope }
+  delete strippedSignature.signature
+
+  return {
+    schema: 'synvora-e2ee-message-vectors',
+    version: 1,
+    algorithm: ALG,
+    envelopeVersion: ENVELOPE_VERSION,
+    note:
+      'Generated by scripts/generate-e2ee-test-vectors.mjs. Consumed by web ' +
+      'and mobile conformance tests (K-18). Do not edit by hand.',
+    identities: {
+      recipientUserId,
+      recipientDeviceId,
+      recipientPublicSpkiBase64: recipientPublicSpki,
+      recipientPrivatePkcs8Base64: recipientPrivatePkcs8,
+      wrongRecipientPrivatePkcs8Base64: otherPrivatePkcs8,
+      senderUserId,
+      senderDeviceId,
+      senderIdentityPublicRawBase64: senderIdentityPublicRaw,
+      senderIdentityPrivatePkcs8Base64: senderIdentityPrivatePkcs8,
+    },
+    message: {
+      plaintext,
+      canonicalSigningString: signingString,
+      envelopeBase64,
+      envelope,
+    },
+    tamper: {
+      // decrypt must fail (AES-GCM auth tag mismatch)
+      alteredCiphertextEnvelopeBase64: b64(enc.encode(JSON.stringify(tamperedCiphertext))),
+      // signature verify must fail
+      alteredSignatureEnvelopeBase64: b64(enc.encode(JSON.stringify(tamperedSignature))),
+      // v2 without a signature must be rejected before decrypt
+      strippedSignatureEnvelopeBase64: b64(enc.encode(JSON.stringify(strippedSignature))),
+    },
+  }
+}
+
+const vectors = await buildVector()
+const outPath = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'test-vectors',
+  'e2ee-test-vectors.json',
+)
+await writeFile(outPath, `${JSON.stringify(vectors, null, 2)}\n`, 'utf8')
+console.log(`Wrote ${outPath}`)

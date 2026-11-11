@@ -1,0 +1,8 @@
+Synvora E2EE
+Copyright 2026 The Synvora Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It builds on vodozemac (https://github.com/matrix-org/vodozemac),
+Copyright The Matrix.org Foundation C.I.C., licensed under the Apache License,
+Version 2.0.

@@ -1,0 +1,32 @@
+{
+  "schema": "synvora-history-transfer-vectors",
+  "version": 2,
+  "note": "History transfer between own devices (v2). The key and IV are fixed for the vector only; clients draw them at random. Both clients must produce this exact blob from these inputs and open it.",
+  "context": {
+    "userId": "102533949460320256",
+    "transferId": "107700000000000001",
+    "senderDeviceId": "102533949460320301",
+    "receiverDeviceId": "102533949460320302"
+  },
+  "key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "iv": "oKGio6Slpqeoqaqr",
+  "items": [
+    {
+      "channelId": "103988740371779584",
+      "messageId": "104000000000000001",
+      "authorId": "102533949460320256",
+      "content": "Hello from the old phone",
+      "createdAt": "2026-10-01T09:00:00.000Z"
+    },
+    {
+      "channelId": "103988740371779584",
+      "messageId": "104000000000000002",
+      "authorId": "102534217430208512",
+      "content": "Second message, with \"quotes\" and a newline\nhere",
+      "createdAt": "2026-10-01T09:01:30.000Z"
+    }
+  ],
+  "blob": "eyJ2IjoyLCJhbGciOiJBRVMtR0NNLTI1NiIsIml2Ijoib0tHaW82U2xwcWVvcWFxciIsImN0Ijoid3ZOTFJNZUhkaVlXZXNjR2dxY2EzeXoxMDNFNUJnN2hTeEt4MzJoczZRVUM2S0h3Mk9hQUJ4cEg5NjZmQTNZVE81cFNxYW5vamJRdmdjcVU0QXdsV1p4Mms5U2VHM3pCNnFCMnhETHF5Ky84dlRwcEdZTW1IcWFBajE3Ri9YZVFOT3czYm5MWWJKQ1F2MzVGUVZiTzg5ZndkVld5djdLbG9ZODhsTkJsZXJDVzRTbmZWN2VFbm1FQm55SXlUWVBDeFFQbEhiNm5jVWhDYmJaclhRSStNV0tsdU9GNXF4TXBjOFVNTFVsTXZSQlFvajJsSXpudVV4V3hleEFzMHRCN2VqaWN3NEcvaWFwSXYwTEU0Y0ZFSUFCVUhEWXh3L3RHNmlXa1FGZXhvbG5Cdm1DTGNLam9WZHNmQTQyRDgrc005VDJpNFZhRG55dTduSkV3a0FJcXIydnNGbEhzaTdONE43TjBKem9kdzNVQXFjZ1B5MGRydFdFTDMwNTZ2bTRRUDB6Q0JNOWJTOGUyeHg1d3l6dGluSzVqNzRQS1Z0UG5Jejh0V3I5RFRtNVZmVkJWZ3N4cGRNM1JJZUlZMkU1QVV0TFc1dzg2U1VEUXJsNEd1V092dEhWL0FhTEpQSTBsVXBDbi9UMEFhbFlCcnhuYm5UQ2VvekNDQWcwaitVdmgrQ2hPMFRLeVBrdTBSczhQd3ovVStkSEUrM0EwY3UycE9sTWVPQT09In0=",
+  "sha256": "2quzA8zn0AMeP1gBPeBIIIk1AJtNgazwrOThAM1onyw=",
+  "additionalData": "synvora-history-transfer-v2\n102533949460320256\n107700000000000001\n102533949460320301\n102533949460320302"
+}

@@ -1,0 +1,28 @@
+{
+  "name": "synvora-e2ee-web",
+  "private": true,
+  "description": "Synvora web client E2EE modules and their conformance tests",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "tsc -p . && node --test test/e2ee-vectors.test.mjs test/e2ee-v3-core.test.mjs test/contact-safety-code.test.mjs test/recipient-policy.test.mjs test/identity-sync.test.mjs test/e2ee-backup.test.mjs test/history-transfer.test.mjs test/imported-history.test.mjs test/voice-key-rules.test.mjs test/v3-write-policy.test.mjs test/stable-trust.test.mjs",
+    "test:e2ee-vectors": "node --test test/e2ee-vectors.test.mjs",
+    "test:e2ee-v3": "node --test test/e2ee-v3-core.test.mjs",
+    "test:contact-code": "node --test test/contact-safety-code.test.mjs",
+    "test:recipient-policy": "node --test test/recipient-policy.test.mjs",
+    "test:identity-sync": "node --test test/identity-sync.test.mjs",
+    "test:e2ee-backup": "node --test test/e2ee-backup.test.mjs",
+    "test:history-transfer": "node --test test/history-transfer.test.mjs",
+    "test:imported-history": "node --test test/imported-history.test.mjs",
+    "test:voice-key-rules": "node --test test/voice-key-rules.test.mjs",
+    "test:v3-write-policy": "node --test test/v3-write-policy.test.mjs",
+    "test:stable-trust": "node --test test/stable-trust.test.mjs"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}

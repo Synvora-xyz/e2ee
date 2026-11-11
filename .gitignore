@@ -1,0 +1,4 @@
+/target
+/web/node_modules
+/web/src/lib/e2ee/pkg
+.DS_Store
