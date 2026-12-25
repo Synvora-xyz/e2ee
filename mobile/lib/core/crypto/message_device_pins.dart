@@ -161,6 +161,18 @@ void registerIdentityView(IdentityViewProvider? provider) {
   _identityViewProvider = provider;
 }
 
+void Function(Iterable<String> userIds)? _identityViewExpiry;
+
+/// Set by the cross-signing module (kept out of this module's imports).
+void registerIdentityViewExpiry(void Function(Iterable<String>)? expire) {
+  _identityViewExpiry = expire;
+}
+
+/// The next decision about these people reads their identities from the
+/// server again.
+void expireIdentityViews(Iterable<String> userIds) =>
+    _identityViewExpiry?.call(userIds);
+
 /// Bumped whenever this account's or a contact's identity state changes
 /// (set by the cross-signing module): content whose sender could not be
 /// judged yet ([SenderPendingException]) is read again then.

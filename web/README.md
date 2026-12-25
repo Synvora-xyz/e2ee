@@ -20,6 +20,8 @@ the published modules use, so the whole tree typechecks (`npm run typecheck`).
 | `src/lib/e2ee/store.ts` | IndexedDB storage of the v3 engine's pickles |
 | `src/lib/messageE2ee.ts` | v2 envelope (AES-GCM + RSA-OAEP + Ed25519) |
 | `src/lib/recipientPolicy.ts` | Which devices may receive a key |
+| `src/lib/attachmentBlob.ts` | The type a decrypted file is opened with: the sender picks its name and type, so none that can run scripts is kept |
+| `src/lib/conversationEncryption.ts` | When a message must be encrypted: always in direct messages, whatever the server says |
 | `src/lib/e2ee/stableTrust.ts` | Takes each sender decision against one stable trust state |
 | `src/lib/e2ee/v3WritePolicy.ts` | Whether a new write uses v3, v2 or is refused (a device seen with v3 never goes back to v2) |
 | `src/lib/clientLevel.ts` | App protocol level, the server's announced minimum, and the build switches that end first-use trust and v2 writes |
@@ -50,8 +52,11 @@ npm test
 | `test:e2ee-v3` | v3 core round trips through the WASM build |
 | `test:contact-code` | Safety code against `test-vectors/contact-safety-code-vectors.json` |
 | `test:recipient-policy` | Who may receive a key (same cases as the mobile test) |
+| `test:attachment-blob` | A received file cannot run scripts in the app |
+| `test:conversation-encryption` | A server cannot turn a direct message into plaintext |
 | `test:identity-sync` | Identity-records sync: freshness, restored devices, checkpoints |
 | `test:e2ee-backup` | Recovery keys, v2 backup round trips and rejections, v1 restore |
 | `test:history-transfer` | History transfer against `test-vectors/history-transfer-vectors.json` |
+| `test:history-share` | Sealed history shares against `test-vectors/history-share-vectors.json` |
 | `test:v3-write-policy` | v3/v2 write decision against `test-vectors/v3-write-policy-vectors.json` |
 | `test:stable-trust` | Sender decisions taken again (and their writes undone) when trust changes meanwhile |

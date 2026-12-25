@@ -1,0 +1,17 @@
+{
+  "schema": "synvora-history-share-vectors",
+  "version": 1,
+  "note": "History share sealed for one recipient (historyShareSeal.ts / history_share_seal.dart). The key and IV are fixed for the vector only; clients draw them at random. Both clients must produce this exact blob from these inputs and open it.",
+  "context": {
+    "channelId": "103988740371779584",
+    "senderUserId": "102533949460320256",
+    "senderDeviceId": "102533949460320301",
+    "recipientUserId": "102534217430208512"
+  },
+  "key": "AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA=",
+  "iv": "oKGio6Slpqeoqaqr",
+  "bundle": "{\"v\":1,\"channel_id\":\"103988740371779584\",\"items\":[{\"m\":\"104000000000000001\",\"k\":\"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8=\"}],\"sessions\":[{\"v\":1,\"channel_id\":\"103988740371779584\",\"session_id\":\"c2Vzc2lvbi0wMDAx\",\"session_key\":\"AgAAAAAQEBAQEBAQEBAQEBAQEBAQ\",\"first_index\":3,\"sender_user_id\":\"102533949460320256\",\"sender_device_id\":\"102533949460320301\",\"sender_ed25519\":\"ZWQyNTUxOS1rZXktb2YtdGhlLXNlbmRlci1kZXZpY2U\"}]}",
+  "additionalData": "synvora-history-share-v1\n103988740371779584\n102533949460320256\n102533949460320301\n102534217430208512",
+  "blob": "eyJraW5kIjoiaGlzdG9yeV9zaGFyZSIsInYiOjEsImFsZyI6IkFFUy1HQ00tMjU2IiwiaXYiOiJvS0dpbzZTbHBxZW9xYXFyIiwiY3QiOiJ3dk5MUk1lRWRpWWNac01GbitCTTJ6NnpraU42V1ZDM0htUHR5bVorNndJQTVxN3gydXFFRmdGVXFlM0RXejBGSSswTDVxRzV4UGQ1MUxmQThnWTNXSnh5azlTZUczekI2cUZrMkNDeDJlWHYxbFVPRWI4cko2VzRyMW1JakFiT2RwSkJiVFN0SXVqY3hDUTdReWlvbjlLZEhSem5uNmFtL2JFaWp0ZGxUNGpXcnpXYVFyYUNuQzhHMVgxSldjM1F4MG04WHZLaE93VU9ZS0ZpWXg4L2R4bnpxK3Rvb0JzamN0d05MbE5OdTNOWnJqK2hNUy84RUY3eU9Fa1pudkkrWlRqRmlZUGpzYlZIeEVxUXVZcEZaMzRwWlhZazIra0d1R2ZnSGdIcXhRYUc2MkRjTjVyOGRmMDdDNmp3akl0OGxFelFrRGYyN1ZyYTZlTkI4WGRZM2dqc0ZsSHJsN1ZqTEo1VUxYeENtV1lLcU5FZWpCQTA1akJLc0FrNTR5bCtaQXJNSEk0RkZZSG1tbGxyeFNBRnovMC9zOWZZRG9DMmZIdzVXdjBIWEhWK2NSVi95ZDU1Uk5EUWNJUVl5UjhjQThHRS9sVm1DaHFKOHdscTVEdjc1RHgvWHVYRUtvMDJlWkNuam53WFlVMFJwUW0zNTFEWHdGVG1MbkpKOGdtS21uQUtuVERiZW5YUlUvNCtJUXNCK2llcEVQckM1cVROYkxIU0I4VnptbS9FdGkwdk1MZzB2U0d2T3owSENjZEFsRlU9In0=",
+  "sha256": "vk/l15FMESFMnJrhUonjHeCxM1jpDSv+UYpUFO36CbE="
+}

@@ -174,7 +174,7 @@ too far behind stays restricted until the user explicitly realigns it on a
 vouched checkpoint (never automatically, which could hide a fork). Until a device is approved and synced, every contact
 with an identity is `unknown` (closed). Older-app trust on first use also
 needs the app build to allow it (`LEGACY_TOFU_BUILD_ALLOWED`), so a release
-can close it independently of the server. Only never-verified
+can close it independently of the server (closed in the 2026-11-11 builds). Only never-verified
 contacts without cross-signing, while the server admits older apps (it
 announces its minimum level; clients only let it go up), remain
 trust-on-first-use per device.

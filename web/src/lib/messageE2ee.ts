@@ -16,6 +16,7 @@ import {
   senderVerdictFor,
   type RecipientDeviceSnapshot,
 } from './messageDevicePins'
+import { inertBlobType } from './attachmentBlob'
 import { decideAtStableTrust } from './e2ee/stableTrust'
 import { withTrustCommitLock } from './e2ee/trustGeneration'
 import {
@@ -893,7 +894,7 @@ export async function decryptAttachmentBlob(
     ciphertext,
   )
   return {
-    blob: new Blob([plaintext], { type: metadata.contentType }),
+    blob: new Blob([plaintext], { type: inertBlobType(metadata.contentType, metadata.filename) }),
     metadata,
   }
 }

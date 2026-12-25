@@ -22,6 +22,7 @@ import {
   allowedRecipientDevices,
   currentTrustGeneration,
   emitRecipientDeviceChange,
+  expireIdentityViews,
   isStrictModeEnabled,
   SenderPendingError,
   senderVerdictFor,
@@ -337,10 +338,19 @@ export class V3RequiredError extends Error {
 }
 
 /// Ask the core who `userIds`' conversation is encrypted to (ADR 0002 rule,
-/// strict mode included).
+/// strict mode included). A conversation is never refused on a remembered
+/// answer: someone who signed up a moment ago is listed first and publishes
+/// their keys right after, and would stay unreachable until it expired.
 async function planConversation(ctx: Context, userIds: string[]): Promise<ConversationPlan> {
+  const plan = await planFromDirectory(ctx, userIds, false)
+  if (plan.write_v3 && plan.downgraded.length === 0) return plan
+  return planFromDirectory(ctx, userIds, true)
+}
+
+async function planFromDirectory(ctx: Context, userIds: string[], fresh: boolean): Promise<ConversationPlan> {
   const ids = Array.from(new Set(userIds))
-  await queryDevices(ids)
+  if (fresh) expireIdentityViews(ids)
+  await queryDevices(ids, fresh)
   const strict = isStrictModeEnabled()
   const directory: Record<string, V3DeviceListing[]> = {}
   const pins: Record<string, string> = {}
@@ -1138,6 +1148,60 @@ export async function sendToOwnDeviceV3(
       device.free()
     }
   })
+}
+
+/// Send a payload over Olm to the devices of another user that may receive
+/// this account's encrypted content: the recipient rule of a conversation
+/// with them (`planConversation`, strict mode included). Devices without a
+/// v3 bundle get nothing. Returns how many devices it was queued for.
+export async function sendToUserDevicesV3(
+  user: Pick<User, 'id'>,
+  userId: string,
+  kind: string,
+  content: unknown,
+): Promise<number> {
+  if (!V3_WRITE_ENABLED) return 0
+  const ctx = await context(user.id)
+  if (!ctx || userId === ctx.userId) return 0
+  if (readyFor !== scopeOf(ctx.userId, ctx.deviceId) && !(await ensureV3Ready(user))) return 0
+  const plan = await planConversation(ctx, [userId])
+  const recipients = plan.recipients.filter(keys => keys.user_id === userId)
+  if (recipients.length === 0) return 0
+  return withLock(async () => {
+    const device = await loadDevice(ctx)
+    try {
+      for (const keys of recipients) await checkPin(ctx, keys)
+      const encrypted = await olmEncrypt(ctx, device, recipients, kind, JSON.stringify(content))
+      await saveDevice(ctx, device)
+      const messages = recipients
+        .filter(keys => encrypted.has(deviceSlot(keys.user_id, keys.device_id)))
+        .map(keys => ({
+          user_id: keys.user_id,
+          device_id: keys.device_id,
+          ...encrypted.get(deviceSlot(keys.user_id, keys.device_id))!,
+        }))
+      if (messages.length > 0) await e2eeV3Api.sendToDevice(ctx.deviceId, messages)
+      return messages.length
+    } finally {
+      device.free()
+    }
+  })
+}
+
+/// Whether a to-device payload Olm authenticated against `senderKey` (the
+/// sending device's v3 signing key) is accepted as `senderUserId`'s: the
+/// sender rule (`senderVerdictV3`). A removed device sends nothing new, so
+/// `history` counts as `reject`; `wait` means its records are still syncing.
+export async function deviceSenderVerdictV3(
+  user: Pick<User, 'id'>,
+  senderUserId: string,
+  senderDeviceId: string,
+  senderKey: string,
+): Promise<'accept' | 'wait' | 'reject'> {
+  const ctx = await context(user.id)
+  if (!ctx) return 'wait'
+  const verdict = await senderVerdictV3(ctx, { userId: senderUserId, deviceId: senderDeviceId, ed25519: senderKey })
+  return verdict === 'accept' || verdict === 'wait' ? verdict : 'reject'
 }
 
 /// The identity key that signed `userId`'s v3 bundle for `deviceId` (the

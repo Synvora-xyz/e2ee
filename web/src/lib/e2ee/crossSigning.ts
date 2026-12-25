@@ -41,6 +41,7 @@ import {
   getPinnedDevice,
   registerCrossSignedTrust,
   registerIdentityView,
+  registerIdentityViewExpiry,
   type ContactVerificationState,
   type CrossSignedDevice,
   type RecipientDeviceSnapshot,
@@ -2338,6 +2339,13 @@ export async function identityView(viewerId: string, userId: string): Promise<Id
 }
 
 registerIdentityView(identityView)
+
+// As if the listings had reached QUERY_TTL_MS: nothing about trust changed.
+registerIdentityViewExpiry(userIds => {
+  for (const key of [...cache.keys()]) {
+    if (userIds.some(id => key.endsWith(`:${id}`))) cache.delete(key)
+  }
+})
 
 /// Devices of `userId` cross-signed under an identity this user verified
 /// (the "new device" warning is skipped for them).

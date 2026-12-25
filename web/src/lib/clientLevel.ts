@@ -51,26 +51,28 @@ export function noteServerMinLevel(value: string | null): void {
   }
 }
 
-/**
- * Built into this app, not taken from the server: once every supported app
- * has cross-signing, a release sets this to false, and contacts without an
- * identity are never trusted on first use again — even by a hostile server
- * that keeps announcing level 0 to a fresh install. Same switch as
- * `ApiClient.legacyTofuBuildAllowed` on mobile.
+/*
+ * The three switches below are built into this app, not taken from the
+ * server, so a hostile server cannot reopen what they close (for example by
+ * announcing level 0 to a fresh install). All off since 2026-11-11 (S-60):
+ * every supported app has cross-signing, writes v3 and signs its calls.
+ * Same switches as `ApiClient` on mobile.
  */
-export const LEGACY_TOFU_BUILD_ALLOWED = true
 
 /**
- * Built into this app, like the switch above: whether a conversation that
- * cannot be written in v3 (ADR 0002) may still be written with the v2
- * envelope format. The server decides which devices publish a v3 bundle, so
- * while this is true it can push a conversation back to v2 by hiding
- * bundles — except for devices this app saw with one before (e2ee/v3.ts
- * `canWriteV3`). Once every supported app writes v3, a release sets this to
- * false: no new v2 content is written at all; v2 stays readable. Same switch
- * as `ApiClient.v2WriteBuildAllowed` on mobile.
+ * Off: contacts without an identity (no cross-signing) are never trusted on
+ * first use. Mobile: `ApiClient.legacyTofuBuildAllowed`.
  */
-export const V2_WRITE_BUILD_ALLOWED = true
+export const LEGACY_TOFU_BUILD_ALLOWED = false
+
+/**
+ * Off: no new content is written with the v2 envelope format; v2 stays
+ * readable. A conversation that cannot be written in v3 (ADR 0002), such as
+ * one with a device still on an old app, is not written at all
+ * (e2ee/v3.ts `canWriteV3`), so a server hiding v3 bundles cannot push it
+ * back to v2. Mobile: `ApiClient.v2WriteBuildAllowed`.
+ */
+export const V2_WRITE_BUILD_ALLOWED = false
 
 /**
  * Whether contacts without an identity may still be trusted on first use:
@@ -82,13 +84,13 @@ export function legacyClientsAdmitted(): boolean {
 }
 
 /**
- * Built into this app, like the switches above: whether peers below level 2
- * are still accepted. They sign no call offers (the call is encrypted with
- * DTLS-SRTP, but the signaling server could sit in the middle) and publish
- * no signed device list (a device their account removed could be brought
- * back by the server). Same switch as `ApiClient.level1PeersBuildAllowed`.
+ * Off: peers below level 2 are refused. They sign no call offers (the call
+ * is encrypted with DTLS-SRTP, but the signaling server could sit in the
+ * middle) and publish no signed device list (a device their account removed
+ * could be brought back by the server). Mobile:
+ * `ApiClient.level1PeersBuildAllowed`.
  */
-export const LEVEL1_PEERS_BUILD_ALLOWED = true
+export const LEVEL1_PEERS_BUILD_ALLOWED = false
 
 /**
  * Whether unsigned call offers, and accounts that never published a device

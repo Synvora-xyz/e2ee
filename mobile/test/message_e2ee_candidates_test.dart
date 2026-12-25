@@ -34,6 +34,7 @@ import 'package:synvora_mobile/core/crypto/message_device_pins.dart'
 import 'package:synvora_mobile/core/crypto/recipient_policy.dart'
     show IdentityStatus;
 import 'package:synvora_mobile/core/crypto/message_e2ee.dart';
+import 'package:synvora_mobile/core/network/api_client.dart';
 import 'package:synvora_mobile/core/storage/accepted_content_store.dart';
 import 'package:synvora_mobile/core/storage/e2ee_storage.dart';
 import 'package:webcrypto/webcrypto.dart';
@@ -470,29 +471,22 @@ void main() {
       );
     });
 
-    test(
-        'a removed device trusted only on first use keeps what was read, nothing new',
+    test('a device of a sender without an identity is never trusted on first use',
         () async {
       FlutterSecureStorage.setMockInitialValues({});
       final ghost = await signingDevice('ghost-device');
-      // Trust still open: the sender has no identity, the server lists a
-      // device of its own under them.
+      // The sender has no identity and the server lists a device of its own
+      // under them. This build trusts nobody on first use (S-60), whatever
+      // minimum level the server announces.
+      expect(ApiClient.legacyTofuBuildAllowed, isFalse);
       registerIdentityView(
           (viewer, user) async => const IdentityView(IdentityStatus.none, {}));
       registerListedDeviceLookup((user, device) async =>
           device == ghost.deviceId ? ghost.identityPublicKeyBase64 : null);
-      final seen = await sealFrom(ghost, senderUserId);
-      expect(await open(seen, senderUserId), plaintext);
-
-      // The sender sets up cross-signing (their real device only) and the
-      // server stops listing the ghost.
-      trustSenderDevice();
-      expect(await open(seen, senderUserId), plaintext,
-          reason: 'content accepted before stays readable');
       await expectLater(
-        open(await sealFrom(ghost, senderUserId, 'new'), senderUserId),
+        open(await sealFrom(ghost, senderUserId), senderUserId),
         throwsA(isA<Exception>().having(
-            (e) => '$e', 'message', contains('no longer listed'))),
+            (e) => '$e', 'message', contains('not a device approved by its owner'))),
       );
     });
 

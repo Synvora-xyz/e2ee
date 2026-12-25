@@ -64,7 +64,8 @@ Readers pick the format from the `v` field of the base64 JSON in
   `mobile/lib/core/crypto/e2ee_v3/v3_write_policy.dart`, shared cases in
   `test-vectors/v3-write-policy-vectors.json`); call room keys follow the same rule.
   A build switch (`V2_WRITE_BUILD_ALLOWED` / `ApiClient.v2WriteBuildAllowed`)
-  stops v2 writes entirely once every supported app writes v3.
+  stops v2 writes entirely; it is off since 2026-11-11: a conversation that
+  cannot be written in v3 is not written, and v2 stays readable.
 - Two independent implementations (TypeScript and Dart), held together by
   shared vectors in `test-vectors/e2ee-test-vectors.json`:
   - web: `npm run test:e2ee-vectors`;
@@ -102,10 +103,9 @@ Readers pick the format from the `v` field of the base64 JSON in
   applies it only if the signature holds and the device passes the sender
   rule (approved by its user, as for messages). A signaling server that
   swaps the fingerprints to sit in the middle cannot sign the swap. Offers
-  without a signature come from apps below level 2: accepted only while
-  the server admits them (`level1PeersAdmitted`), and never once
-  `LEVEL1_PEERS_BUILD_ALLOWED` / `ApiClient.level1PeersBuildAllowed`
-  is false.
+  without a signature come from apps below level 2: refused, since
+  `LEVEL1_PEERS_BUILD_ALLOWED` / `ApiClient.level1PeersBuildAllowed` is
+  false (2026-11-11).
 - **Server voice/video (LiveKit).** Audio, video and screen share are
   encrypted frame by frame in the client by LiveKit's end-to-end encryption
   (the `livekit-client` E2EE worker, AES-GCM; web:
@@ -290,7 +290,19 @@ Readers pick the format from the `v` field of the base64 JSON in
   under another author by reusing a message id, and another account
   signing in on the same device sees none of it (`web/src/lib/importedHistoryStore.ts`,
   `mobile/lib/core/storage/imported_history_store.dart`).
-- **History sharing with new members.** Encrypted to the receiving device.
+- **History sharing with new members.** The share (per-message keys for v2
+  messages, Megolm sessions from the oldest shared message on for v3 ones)
+  is encrypted under a fresh AES-GCM-256 key bound to the chat, the sharing
+  device and the recipient, and stored on the server. The key and the
+  blob's SHA-256 go over Olm, before the share is stored, to the
+  recipient's devices the sender's recipient rule allows. The recipient
+  opens it only with a key Olm authenticated from a device its owner
+  approved, whose user and chat match the server's record
+  (`web/src/lib/historyShareSeal.ts`, `web/src/lib/historyShare.ts`,
+  `mobile/lib/core/crypto/history_share_seal.dart`,
+  `mobile/lib/core/crypto/history_share.dart`; shared vector
+  `test-vectors/history-share-vectors.json`). Shares from before 2026-11 are signed
+  v2 envelopes, still read.
 - **Server-side data.** Account passwords are hashed with Argon2. The server
   never receives private keys or plaintext of encrypted conversations.
 
@@ -307,13 +319,22 @@ Readers pick the format from the `v` field of the base64 JSON in
   - A malicious server can add a device or member to a conversation.
   - Clients show a "new device" notice when that happens.
   - Strict mode blocks it for verified contacts.
+- **Which channels are encrypted.** Direct messages and groups always are:
+  clients do not ask the server. For a server's channels encryption is a
+  setting, and the server says whether it is on.
+- **One-time keys.** Claiming a device's keys takes a shared server,
+  conversation or friendship, and an account gets at most 10 a day per
+  device. Several accounts together can still use up an offline device's keys;
+  there is no fallback key yet, so new Olm sessions to that device then wait
+  until it uploads more.
 - **Metadata.** Metadata is visible to the server (see above).
 - **Older app versions.** Old versions can still send reactions in the
   clear in encrypted chats. The server accepts them for compatibility.
-- **Compatibility with older apps (until the level-2 rollout ends).** Until
-  the three build switches are off (`LEGACY_TOFU_BUILD_ALLOWED`,
-  `V2_WRITE_BUILD_ALLOWED`, `LEVEL1_PEERS_BUILD_ALLOWED`) and the server runs
-  with `SYNVORA_MIN_CLIENT_LEVEL=2`:
+- **Apps from before 2026-11-11.** The three build switches are off in
+  current apps (`LEGACY_TOFU_BUILD_ALLOWED`, `V2_WRITE_BUILD_ALLOWED`,
+  `LEVEL1_PEERS_BUILD_ALLOWED`). Older level-2 apps keep them on but follow
+  the minimum level the server announces (`SYNVORA_MIN_CLIENT_LEVEL=2`);
+  against a server announcing 0 to a fresh install of such an app:
   - a contact without cross-signing is trusted on first use;
   - a conversation never seen with a v3 device can be written in v2 when the
     server lists only v2 devices for it;

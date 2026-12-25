@@ -15,7 +15,7 @@ the same Rust crate as on the web, called through a JSON C ABI
 | `lib/core/crypto/identity_sync.dart` | Verified identities across own devices |
 | `lib/core/crypto/contact_safety_code.dart` | Contact safety code |
 | `lib/core/crypto/encrypted_reactions.dart` | Encrypted reactions |
-| `lib/core/crypto/history_share.dart` | History sharing with new members |
+| `lib/core/crypto/history_share.dart`, `history_share_seal.dart` | History sharing with new members (sealed share, key over Olm) |
 | `lib/core/crypto/history_transfer.dart`, `history_transfer_flow.dart` | History transfer between own approved devices (key over Olm) |
 | `lib/core/crypto/e2ee_viewer.dart` | Keeps pins and strict mode per signed-in account |
 

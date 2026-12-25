@@ -106,6 +106,18 @@ export function registerIdentityView(provider: IdentityViewProvider): void {
   identityViewProvider = provider
 }
 
+let identityViewExpiry: ((userIds: string[]) => void) | null = null
+
+/** Set by the cross-signing module (kept out of this leaf module's imports). */
+export function registerIdentityViewExpiry(expire: (userIds: string[]) => void): void {
+  identityViewExpiry = expire
+}
+
+/** The next decision about these people reads their identities from the server again. */
+export function expireIdentityViews(userIds: string[]): void {
+  identityViewExpiry?.(userIds)
+}
+
 /**
  * Devices of `userId` that may receive a key from `viewerId` (device id →
  * identity key), or null when every listed device may (see

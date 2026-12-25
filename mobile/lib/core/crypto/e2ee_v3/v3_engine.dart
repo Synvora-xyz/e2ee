@@ -289,9 +289,24 @@ class E2eeV3Engine {
 
   /// Ask the core who [userIds]' conversation is encrypted to (ADR 0002
   /// rule, strict mode included): `{write_v3, blocker, members, recipients}`.
+  /// A conversation is never refused on a remembered answer: someone who
+  /// signed up a moment ago is listed first and publishes their keys right
+  /// after, and would stay unreachable until it expired.
   Future<Map<String, dynamic>> _planConversation(Iterable<String> userIds) async {
+    final plan = await _planFromDirectory(userIds);
+    if (plan['write_v3'] == true && (plan['downgraded'] as List).isEmpty) {
+      return plan;
+    }
+    return _planFromDirectory(userIds, fresh: true);
+  }
+
+  Future<Map<String, dynamic>> _planFromDirectory(
+    Iterable<String> userIds, {
+    bool fresh = false,
+  }) async {
     final ids = userIds.toSet().toList();
-    await _queryDevices(ids);
+    if (fresh) expireIdentityViews(ids);
+    await _queryDevices(ids, force: fresh);
     final strict = await isStrictModeEnabled();
     final directory = <String, dynamic>{};
     final pins = <String, String>{};
@@ -1419,6 +1434,62 @@ class E2eeV3Engine {
       ]);
       return true;
     });
+  }
+
+  /// Send a payload over Olm to the devices of another user that may receive
+  /// this account's encrypted content: the recipient rule of a conversation
+  /// with them (strict mode included). Devices without a v3 bundle get
+  /// nothing. Returns how many devices it was queued for. Same as
+  /// `sendToUserDevicesV3` on web.
+  Future<int> sendToUserDevices(
+    String targetUserId,
+    String kind,
+    Map<String, dynamic> content,
+  ) async {
+    if (!isAvailable || targetUserId == userId) return 0;
+    if (!_ready && !await ensureReady()) return 0;
+    final plan = await _planConversation([targetUserId]);
+    final recipients = [
+      for (final keys in plan['recipients'] as List)
+        if ((keys as Map)['user_id'] == targetUserId)
+          Map<String, dynamic>.from(keys),
+    ];
+    if (recipients.isEmpty) return 0;
+    return _locked(() async {
+      final state = await _loadState();
+      final pk = await _loadPickleKey();
+      final account = await _account(state, pk);
+      for (final keys in recipients) {
+        _checkPin(state, keys);
+      }
+      final out =
+          await _olmEncrypt(state, pk, account, recipients, kind, content);
+      await _saveState();
+      final messages = [
+        for (final keys in recipients)
+          if (out['${keys['user_id']}:${keys['device_id']}'] != null)
+            {
+              'user_id': keys['user_id'],
+              'device_id': keys['device_id'],
+              ...out['${keys['user_id']}:${keys['device_id']}']!,
+            },
+      ];
+      if (messages.isNotEmpty) await api.e2eeV3SendToDevice(deviceId, messages);
+      return messages.length;
+    });
+  }
+
+  /// Whether a to-device payload Olm authenticated against [senderKey] (the
+  /// sending device's v3 signing key) is accepted as [senderUserId]'s: the
+  /// sender rule. A removed device sends nothing new, so history counts as
+  /// reject; wait means its records are still syncing.
+  Future<SenderVerdict> deviceSenderVerdict(
+    String senderUserId,
+    String senderDeviceId,
+    String senderKey,
+  ) async {
+    final verdict = await _senderVerdict(senderUserId, senderDeviceId, senderKey);
+    return verdict == SenderVerdict.history ? SenderVerdict.reject : verdict;
   }
 
   /// Decrypt a payload sent with [encryptForDevices]. Olm authenticates the

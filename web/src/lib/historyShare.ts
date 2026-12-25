@@ -1,36 +1,58 @@
-import { ApiError, channelsApi, usersApi, type Message, type User } from './api'
+import { ApiError, channelsApi, usersApi, type HistoryShare, type Message, type User } from './api'
+import { getStoredDeviceId } from './deviceIdentity'
 import { SenderPendingError } from './messageDevicePins'
-import {
-  decryptMessageCiphertext,
-  decryptMessageWithSharedKey,
-  encryptMessageForRecipients,
-  exportMessageContentKey,
-  resolveRecipientPublicKeys,
-} from './messageE2ee'
+import { decryptMessageCiphertext, decryptMessageWithSharedKey, exportMessageContentKey } from './messageE2ee'
 import { importHistoryItems, refreshImportedHistoryCache } from './importedHistoryStore'
 import type { HistoryTransferItem } from './deviceHistoryTransfer'
-import { V2_WRITE_BUILD_ALLOWED } from './clientLevel'
-import { exportSessionsForHistory, importSharedSessions, isV3Ciphertext, type V3ExportedRoomKey } from './e2ee/v3'
+import {
+  HISTORY_SHARE_KEY_KIND,
+  isSealedShare,
+  openShare,
+  parseShareKeyMessage,
+  sealShare,
+  shareBlobHash,
+  type ShareKeyMessage,
+} from './historyShareSeal'
+import {
+  deviceSenderVerdictV3,
+  exportSessionsForHistory,
+  importSharedSessions,
+  isV3Ciphertext,
+  onToDeviceKind,
+  processToDevice,
+  sendToUserDevicesV3,
+  type V3ExportedRoomKey,
+} from './e2ee/v3'
+import { kvDelete, kvGet, kvKeys, kvSet } from './e2ee/store'
+import { currentE2eeViewer } from './e2ee/viewer'
 
 /// "Share message history" with someone who joined an encrypted group chat or
 /// server channel later (WhatsApp-style: up to 100 messages, last 14 days).
 ///
-/// Security model: the sharer sends the per-message AES *keys*, not the text,
-/// inside a standard signed E2EE envelope addressed only to the new member's
-/// devices. The new member downloads the original ciphertexts from the server,
-/// verifies each author's Ed25519 signature and decrypts them with those keys —
-/// so a sharer can reveal history but never forge or alter it. The server
-/// stores an envelope it cannot read, and posts a notice everyone sees.
+/// Security model: the sharer sends *keys*, not text — per-message AES keys
+/// for v2 messages, and for E2EE v3 messages (Megolm) the sessions behind
+/// them, exported from the oldest shared message on. The new member reads
+/// the original ciphertexts from the server: v2 authors' signatures are
+/// verified, v3 sessions are imported as *forwarded* keys (Megolm's
+/// signature still proves the content untouched). A sharer can reveal
+/// history but never forge or alter it. The server posts a notice everyone
+/// in the chat sees.
 ///
-/// E2EE v3 messages (Megolm) are shared the Megolm way: the bundle carries
-/// the sessions behind them, exported from the oldest shared message on.
-/// The recipient imports them as *forwarded* keys and reads the originals
-/// from the server; Megolm's signature still proves the content untouched.
-/// `sessions` is an optional field so older clients keep importing `items`.
+/// The share itself is sealed under a fresh key bound to the chat, the
+/// sharing device and the recipient (historyShareSeal.ts); the key goes over
+/// Olm to the recipient's devices before the share is stored. Shares from
+/// before 2026-11 are signed v2 envelopes: still read, never written.
 
 export const HISTORY_SHARE_MAX_MESSAGES = 100
 export const HISTORY_SHARE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
 export const IMPORTED_HISTORY_EVENT = 'synvora:imported-history-updated'
+
+/// How long a new share may wait for its key: it is queued before the share
+/// is stored, so after that this device was not one of its recipients.
+const SHARE_KEY_WAIT_MS = 10 * 60 * 1000
+/// Keys of shares never listed (the share expired or was not stored) go
+/// after the share's own lifetime.
+const SHARE_KEY_TTL_MS = 31 * 24 * 60 * 60 * 1000
 
 interface HistoryShareBundle {
   v: 1
@@ -56,10 +78,9 @@ export async function shareRecentHistory(options: {
   user: User
 }): Promise<number> {
   const { channelId, recipientId, user } = options
-  const ready = await resolveRecipientPublicKeys(user, [recipientId])
-  const recipients = ready.recipients.filter(recipient => recipient.userId === recipientId)
-  if (recipients.length === 0) {
-    throw new Error('This person has no encryption keys yet. Ask them to open Synvora first.')
+  const deviceId = getStoredDeviceId(user.id)
+  if (!deviceId) {
+    throw new Error('This device is not registered for encryption yet. Reload and try again.')
   }
 
   const items: HistoryShareBundle['items'] = []
@@ -84,27 +105,94 @@ export async function shareRecentHistory(options: {
     throw new Error('There are no recent messages you can share.')
   }
 
-  if (!ready.deviceId) {
-    throw new Error('This device is not registered for encryption yet. Reload and try again.')
-  }
   const bundle: HistoryShareBundle = { v: 1, channel_id: channelId, items }
   if (v3.sessions.length > 0) bundle.sessions = v3.sessions
-  // The share travels as a v2 envelope (bound to this chat and recipient):
-  // not written at all once this build writes no v2 (clientLevel.ts).
-  if (!V2_WRITE_BUILD_ALLOWED) {
-    throw new Error('Sharing history is not available in this version of the app.')
-  }
-  // Signed by this device, like every message envelope.
-  const ciphertext = await encryptMessageForRecipients(JSON.stringify(bundle), recipients, {
-    userId: user.id,
-    deviceId: ready.deviceId,
+  const count = items.length + v3.messageCount
+  const sealed = await sealShare(JSON.stringify(bundle), {
+    channelId,
+    senderUserId: user.id,
+    senderDeviceId: deviceId,
+    recipientUserId: recipientId,
   })
+  // The key goes out before the share is stored (as a room key before its
+  // message): a recipient that sees the share already has it, or never will.
+  const key: ShareKeyMessage = { channel_id: channelId, key: sealed.key, sha256: sealed.sha256, item_count: count }
+  if ((await sendToUserDevicesV3(user, recipientId, HISTORY_SHARE_KEY_KIND, key)) === 0) {
+    throw new Error('This person has no encryption keys yet. Ask them to open Synvora first.')
+  }
   await channelsApi.createHistoryShare(channelId, {
     recipient_id: recipientId,
-    ciphertext,
-    item_count: items.length + v3.messageCount,
+    ciphertext: sealed.blob,
+    item_count: count,
   })
-  return items.length + v3.messageCount
+  return count
+}
+
+/* ───────────────────────── share keys (receiving) ───────────────────────── */
+
+/// A share key as received over Olm, kept until its share is imported.
+interface HeldShareKey extends ShareKeyMessage {
+  sender_user_id: string
+  sender_device_id: string
+  /// The sending device's v3 signing key Olm authenticated the payload with.
+  sender_key: string
+  at: number
+}
+
+const shareKeySlot = (viewer: string, sha256: string) => `history-share-key:${viewer}:${sha256}`
+
+// Registered when this module loads (the app shell imports it), before any
+// to-device drain: a payload with no handler is acknowledged and lost.
+onToDeviceKind(HISTORY_SHARE_KEY_KIND, async (senderUserId, senderDeviceId, content, senderKey) => {
+  const viewer = currentE2eeViewer()
+  if (!viewer || senderUserId === viewer) return
+  const message = parseShareKeyMessage(content)
+  if (!message) return
+  const held: HeldShareKey = {
+    ...message,
+    sender_user_id: senderUserId,
+    sender_device_id: senderDeviceId,
+    sender_key: senderKey,
+    at: Date.now(),
+  }
+  await kvSet(shareKeySlot(viewer, message.sha256), held)
+})
+
+/// Open a share in the sealed format with the key that came over Olm.
+/// `later`: not decidable yet (key or sender records still on the way);
+/// null: this device cannot open it (not a recipient, or a sender refused).
+async function openSealed(
+  user: User,
+  share: HistoryShare,
+): Promise<{ bundle: string; sharer: { userId: string; deviceId: string } } | 'later' | null> {
+  const sha256 = await shareBlobHash(share.ciphertext)
+  const held = await kvGet<HeldShareKey>(shareKeySlot(user.id, sha256))
+  if (!held) {
+    const age = Date.now() - Date.parse(share.created_at)
+    return Number.isFinite(age) && age < SHARE_KEY_WAIT_MS ? 'later' : null
+  }
+  // The server's record must name the device's own user and the chat the
+  // key was sent for.
+  if (held.sender_user_id !== share.sender_id || held.channel_id !== share.channel_id) return null
+  // Only a device its user approved may share (as for its messages).
+  const verdict = await deviceSenderVerdictV3(user, held.sender_user_id, held.sender_device_id, held.sender_key)
+  if (verdict === 'wait') return 'later'
+  if (verdict !== 'accept') return null
+  const bundle = await openShare(share.ciphertext, held, {
+    channelId: share.channel_id,
+    senderUserId: held.sender_user_id,
+    senderDeviceId: held.sender_device_id,
+    recipientUserId: user.id,
+  })
+  return { bundle, sharer: { userId: held.sender_user_id, deviceId: held.sender_device_id } }
+}
+
+/// Drop held keys older than any share they could open.
+async function pruneShareKeys(userId: string) {
+  for (const slot of await kvKeys(shareKeySlot(userId, ''))) {
+    const held = await kvGet<HeldShareKey>(slot)
+    if (!held || !(Date.now() - held.at < SHARE_KEY_TTL_MS)) await kvDelete(slot)
+  }
 }
 
 // v2 of the processed list: every share is processed once more after the
@@ -163,14 +251,29 @@ export function importPendingHistoryShares(user: User): Promise<number> {
 async function doImport(user: User): Promise<number> {
   const processed = readProcessed(user.id)
   const shares = (await usersApi.historyShares()).filter(share => !processed.has(share.id))
+  // Keys of sealed shares come over Olm: take what is queued first.
+  if (shares.some(share => isSealedShare(share.ciphertext))) await processToDevice(user)
   let imported = 0
   for (const share of shares) {
+    const sealed = isSealedShare(share.ciphertext)
     try {
-      const bundle = JSON.parse(
-        await decryptMessageCiphertext(user.id, share.ciphertext, share.sender_id),
-      ) as Partial<HistoryShareBundle>
-      // The envelope is signed by the sharer; the channel inside must match
-      // the one the server recorded, so a bundle cannot be replayed elsewhere.
+      let content: string
+      let sharer: { userId: string; deviceId: string } | null
+      if (sealed) {
+        const opened = await openSealed(user, share)
+        if (opened === 'later') continue
+        if (!opened) throw new Error('This device cannot open this history share')
+        content = opened.bundle
+        sharer = opened.sharer
+      } else {
+        // A v2 envelope (shares written before 2026-11), signed by the
+        // sharing device.
+        content = await decryptMessageCiphertext(user.id, share.ciphertext, share.sender_id)
+        sharer = signedShareSender(share.ciphertext)
+      }
+      const bundle = JSON.parse(content) as Partial<HistoryShareBundle>
+      // The channel inside must match the one the server recorded, so a
+      // bundle cannot be replayed elsewhere.
       if (bundle.v !== 1 || bundle.channel_id !== share.channel_id || !Array.isArray(bundle.items)) {
         throw new Error('Malformed history share')
       }
@@ -184,7 +287,6 @@ async function doImport(user: User): Promise<number> {
       // the original messages itself.
       if (Array.isArray(bundle.sessions) && bundle.sessions.length > 0) {
         // A session shared by its own author's device is not "unverified".
-        const sharer = signedShareSender(share.ciphertext)
         imported += await importSharedSessions(
           user,
           share.channel_id,
@@ -223,8 +325,10 @@ async function doImport(user: User): Promise<number> {
       // malformed: nothing this device can do with it.
     }
     processed.add(share.id)
+    if (sealed) await kvDelete(shareKeySlot(user.id, await shareBlobHash(share.ciphertext))).catch(() => {})
   }
   writeProcessed(user.id, processed)
+  await pruneShareKeys(user.id).catch(() => {})
   if (imported > 0) {
     await refreshImportedHistoryCache(user.id)
     window.dispatchEvent(new CustomEvent(IMPORTED_HISTORY_EVENT))

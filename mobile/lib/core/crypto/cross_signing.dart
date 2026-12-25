@@ -215,6 +215,8 @@ class CrossSigningService {
     _active = this;
     registerCrossSignedTrust(_crossSignedTrust);
     registerIdentityView(identityView);
+    // As if the listings had reached _queryTtl: nothing about trust changed.
+    registerIdentityViewExpiry((ids) => ids.forEach(_cache.remove));
     registerListedDeviceLookup(listedIdentityKey);
     revision.addListener(_announceIdentityChange);
     status.addListener(bumpTrustGeneration);
@@ -237,6 +239,7 @@ class CrossSigningService {
     _active = null;
     registerCrossSignedTrust(null);
     registerIdentityView(null);
+    registerIdentityViewExpiry(null);
     registerListedDeviceLookup(null);
     E2eeV3Engine.toDeviceHandlers.remove(crossSigningSecretsKind);
     E2eeV3Engine.toDeviceHandlers.remove(crossSigningSecretsRequestKind);

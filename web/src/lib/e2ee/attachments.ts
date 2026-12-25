@@ -10,6 +10,7 @@
 /// v2 envelopes stay readable forever through the frozen reader.
 
 import type { Attachment, User } from '../api'
+import { inertBlobType } from '../attachmentBlob'
 import {
   buildAttachmentMetadata,
   decryptAttachmentBlob,
@@ -126,5 +127,5 @@ export async function decryptAttachmentBlobAny(
   const { key, metadata } = await openV3(attachment, context)
   const aesKey = await crypto.subtle.importKey('raw', key, { name: 'AES-GCM' }, false, ['decrypt'])
   const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(attachment.e2ee_iv) }, aesKey, ciphertext)
-  return { blob: new Blob([plaintext], { type: metadata.contentType }), metadata }
+  return { blob: new Blob([plaintext], { type: inertBlobType(metadata.contentType, metadata.filename) }), metadata }
 }
